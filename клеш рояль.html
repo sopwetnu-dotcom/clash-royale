@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Clash Royale Mini 3.1</title>
+    <style>
+        :root {
+            --primary: #ffd700;
+            --bg-dark: #1b1b1b;
+            --card-border: #777;
+            --elixir: #d000d0;
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #333;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: #333;
+        }
+
+        /* --- UI LAYERS --- */
+        .screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: none;
+            flex-direction: column;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        /* --- MAIN MENU --- */
+        #menu-screen {
+            background: radial-gradient(circle at center, #2c3e50, #000);
+            color: white;
+            justify-content: space-between;
+        }
+        
+        .top-bar {
+            padding: 20px;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #444;
+        }
+        
+        .cups-badge {
+            background: rgba(0,0,0,0.6);
+            padding: 5px 15px;
+            border-radius: 20px;
+            border: 1px solid #f39c12;
+            font-weight: bold;
+            color: #f39c12;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 1.2rem;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        .arena-display {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .arena-img { font-size: 60px; margin-bottom: 10px; display: block; filter: drop-shadow(0 0 10px rgba(255,255,255,0.2)); }
+        
+        .battle-btn {
+            background: linear-gradient(#f1c40f, #f39c12);
+            border: none;
+            border-bottom: 6px solid #d35400;
+            border-radius: 12px;
+            padding: 15px 60px;
+            font-size: 28px;
+            font-weight: 900;
+            color: #5e3000;
+            text-shadow: 0 1px 0 rgba(255,255,255,0.4);
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .battle-btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+
+        /* --- BOTTOM NAV --- */
+        .nav-bar {
+            height: 70px;
+            background: #222;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top: 1px solid #444;
+        }
+        .nav-item {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #888;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .nav-item.active {
+            background: #333;
+            color: white;
+            border-top: 3px solid #ffd700;
+        }
+        .nav-icon { font-size: 24px; margin-bottom: 4px; }
+
+        /* --- DECK BUILDER --- */
+        #deck-screen {
+            background: #1b1b1b;
+            color: white;
+        }
+        #deck-content {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .section-title {
+            width: 100%;
+            text-align: left;
+            font-size: 14px;
+            color: #aaa;
+            margin: 10px 0 5px 0;
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+        }
+        
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        /* Shared Card Style */
+        .ui-card {
+            aspect-ratio: 3/4;
+            background: #fff;
+            border-radius: 6px;
+            border: 2px solid #555;
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+        .ui-card:active { transform: scale(0.95); }
+        .ui-card.selected { border-color: #00ff00; box-shadow: 0 0 10px #00ff00; transform: translateY(-5px); z-index: 5; }
+        .ui-card.equipped { opacity: 0.5; filter: grayscale(0.5); } 
+        
+        .ui-card-cost {
+            position: absolute; top: -5px; left: -5px;
+            width: 20px; height: 20px;
+            background: var(--elixir);
+            color: white;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            font-size: 12px;
+            font-weight: bold;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .ui-card-icon { font-size: 28px; margin-top: 10px; }
+        .ui-card-name {
+            font-size: 9px;
+            color: #333;
+            font-weight: bold;
+            text-align: center;
+            position: absolute; bottom: 5px; width: 100%;
+        }
+
+        /* --- IN GAME HUD --- */
+        #game-hud {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%;
+            height: 120px; /* Уменьшил высоту черной области */
+            pointer-events: none;
+            display: none;
+            flex-direction: column;
+            justify-content: flex-end;
+            background: linear-gradient(to top, rgba(0,0,0,0.95) 40%, rgba(0,0,0,0.5) 80%, transparent); /* Опустил градиент ниже */
+        }
+        
+        #elixir-container {
+            width: 80%;
+            margin: 0 auto 5px auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+        }
+        #elixir-bar-bg {
+            flex: 1;
+            height: 20px;
+            background: #222;
+            border-radius: 10px;
+            border: 2px solid #555;
+            overflow: hidden;
+            position: relative;
+        }
+        #elixir-bar-fill {
+            height: 100%;
+            width: 50%;
+            background: linear-gradient(90deg, #d000d0, #ff55ff);
+            transition: width 0.1s linear;
+        }
+        #elixir-value {
+            color: #f0f;
+            font-weight: bold;
+            font-size: 18px;
+            width: 30px;
+            text-align: center;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        #hand-container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 10px;
+            padding-bottom: 2px;
+            pointer-events: auto;
+            position: relative;
+        }
+        
+        .hand-card {
+            width: 70px;
+            height: 90px;
+            background: #fff;
+            border-radius: 8px;
+            border: 3px solid #777;
+            position: relative;
+            transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            margin-bottom: 0;
+        }
+        .hand-card.active {
+            transform: translateY(-20px) scale(1.1);
+            border-color: #ffd700;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+        .hand-card.disabled {
+            filter: grayscale(100%) brightness(0.6);
+        }
+        
+        #next-card-slot {
+            position: absolute;
+            left: 10px;
+            bottom: 5px; /* Опустил слот следующей карты */
+            width: 45px;
+            height: 60px;
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        .next-label {
+            font-size: 8px; color: #fff; margin-bottom: 2px;
+        }
+        .next-icon { font-size: 20px; }
+
+        /* Result Screen */
+        #result-screen {
+            background: rgba(0,0,0,0.85);
+            justify-content: center;
+            align-items: center;
+        }
+        .result-box {
+            background: #fff;
+            color: #333;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            width: 80%;
+            max-width: 300px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            animation: popIn 0.3s ease-out;
+        }
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .result-title { font-size: 32px; font-weight: 900; margin: 0 0 10px 0; }
+        .win { color: #27ae60; }
+        .loss { color: #c0392b; }
+        
+        /* Toast Notification */
+        #toast {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- TOAST -->
+    <div id="toast">Message</div>
+
+    <!-- MAIN MENU -->
+    <div id="menu-screen" class="screen" style="display:flex;">
+        <div class="top-bar">
+            <div style="font-weight:bold; font-size:14px; color:#aaa;">CLASH MINI</div>
+            <div class="cups-badge">🏆 <span id="menu-cups">0</span></div>
+        </div>
+
+        <div class="main-content">
+            <div class="arena-display">
+                <div class="arena-img" id="menu-arena-icon">🌲</div>
+                <div style="color:#aaa; font-size:12px; text-transform:uppercase; letter-spacing:1px;">Текущая Арена</div>
+                <div id="menu-arena-name" style="font-size:20px; font-weight:bold; color:#fff;">Арена 1</div>
+            </div>
+            <button class="battle-btn" onclick="Game.start()">В БОЙ</button>
+        </div>
+
+        <div class="nav-bar">
+            <div class="nav-item active" onclick="UI.showTab('menu')">
+                <div class="nav-icon">⚔️</div>
+                <div>Битва</div>
+            </div>
+            <div class="nav-item" onclick="UI.showTab('deck')">
+                <div class="nav-icon">🃏</div>
+                <div>Колода</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DECK BUILDER SCREEN -->
+    <div id="deck-screen" class="screen">
+        <div class="top-bar">
+            <div style="font-weight:bold;">Редактор Колоды</div>
+            <div style="font-size:12px; color:#888;">Выберите карту для замены</div>
+        </div>
+        
+        <div id="deck-content">
+            <div class="section-title">БОЕВАЯ КОЛОДА (8)</div>
+            <div class="card-grid" id="deck-grid">
+                <!-- JS Generated -->
+            </div>
+
+            <div class="section-title" style="margin-top:20px;">КОЛЛЕКЦИЯ</div>
+            <div class="card-grid" id="collection-grid">
+                <!-- JS Generated -->
+            </div>
+        </div>
+
+        <div class="nav-bar">
+            <div class="nav-item" onclick="UI.showTab('menu')">
+                <div class="nav-icon">⚔️</div>
+                <div>Битва</div>
+            </div>
+            <div class="nav-item active" onclick="UI.showTab('deck')">
+                <div class="nav-icon">🃏</div>
+                <div>Колода</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- IN GAME HUD -->
+    <div id="game-hud" class="screen">
+        <div id="next-card-slot">
+            <span class="next-label">NEXT</span>
+            <span id="next-card-icon" class="next-icon">❓</span>
+        </div>
+        
+        <div id="elixir-container">
+            <div id="elixir-value">5</div>
+            <div id="elixir-bar-bg">
+                <div id="elixir-bar-fill"></div>
+            </div>
+        </div>
+        
+        <div id="hand-container">
+            <!-- JS Generated -->
+        </div>
+    </div>
+
+    <!-- RESULT SCREEN -->
+    <div id="result-screen" class="screen">
+        <div class="result-box">
+            <h1 id="result-title" class="result-title">ПОБЕДА!</h1>
+            <div style="font-size:40px; margin:10px 0;">🏆</div>
+            <div id="result-cups" style="font-size:24px; font-weight:bold; margin-bottom:20px;">+30</div>
+            <button class="battle-btn" style="font-size:18px; padding:10px 40px;" onclick="UI.showMenu()">OK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * CLASH ROYALE MINI 3.1 - Mobile Optimized Engine
+ * Updated with new cards & arenas
+ */
+
+// --- DATA ---
+const UNITS = {
+    KNIGHT:   { name: 'Рыцарь',   cost: 3, hp: 800, dmg: 100, speed: 1.0, range: 40,  hitSpeed: 1.2, type: 'ground', icon: '⚔️', color: '#3498db' },
+    ARCHER:   { name: 'Лучник',   cost: 3, hp: 300, dmg: 60,  speed: 1.2, range: 160, hitSpeed: 1.0, type: 'ground', icon: '🏹', color: '#e74c3c', projectile: true },
+    GIANT:    { name: 'Гигант',   cost: 5, hp: 2200, dmg: 200, speed: 0.3, range: 30,  hitSpeed: 1.5, type: 'ground', icon: '🦍', color: '#e67e22', targetType: 'building' },
+    SKELETONS:{ name: 'Скелеты',  cost: 1, hp: 60,  dmg: 40,  speed: 1.5, range: 30,  hitSpeed: 1.0, type: 'ground', icon: '💀', color: '#bdc3c7', count: 3 },
+    MINIONS:  { name: 'Миньоны',  cost: 3, hp: 150, dmg: 70,  speed: 1.8, range: 30,  hitSpeed: 0.9, type: 'flying', icon: '🦇', color: '#9b59b6', count: 3 },
+    VALKYRIE: { name: 'Валькирия',cost: 4, hp: 1000, dmg: 120, speed: 1.1, range: 50,  hitSpeed: 1.5, type: 'ground', icon: '🪓', color: '#d35400', splash: true },
+    BABY_DRAGON:{ name: 'Дракон', cost: 4, hp: 900, dmg: 90,  speed: 1.3, range: 120, hitSpeed: 1.6, type: 'flying', icon: '🐲', color: '#2ecc71', projectile: true, splash: true },
+    PRINCE:   { name: 'Принц',    cost: 5, hp: 1200, dmg: 200, speed: 1.4, range: 50,  hitSpeed: 1.4, type: 'ground', icon: '🐴', color: '#f1c40f', charge: true },
+    MUSKETEER:{ name: 'Мушкетёр', cost: 4, hp: 500, dmg: 140, speed: 1.1, range: 200, hitSpeed: 1.1, type: 'ground', icon: '👒', color: '#8e44ad', projectile: true },
+    WIZARD:   { name: 'Маг',      cost: 5, hp: 550, dmg: 130, speed: 1.0, range: 150, hitSpeed: 1.4, type: 'ground', icon: '🧙‍♂️', color: '#3498db', projectile: true, splash: true },
+    PEKKA:    { name: 'ПЕККА',    cost: 7, hp: 2800,dmg: 350, speed: 0.6, range: 40,  hitSpeed: 1.8, type: 'ground', icon: '🤖', color: '#2c3e50' },
+    GOBLINS:  { name: 'Гоблины',  cost: 2, hp: 100, dmg: 80,  speed: 2.0, range: 30,  hitSpeed: 1.1, type: 'ground', icon: '👺', color: '#2ecc71', count: 3 },
+    
+    // UPDATED: NEW UNITS
+    HOG_RIDER:{ name: 'Хограйдер',cost: 4, hp: 1400, dmg: 70, speed: 1.8, range: 40,  hitSpeed: 1.5, type: 'ground', icon: '🐷', color: '#d35400', targetType: 'building' },
+    BOMB_TOWER:{ name: 'Бомбошка',cost: 4, hp: 1400, dmg: 200, speed: 0,   range: 130, hitSpeed: 1.6, type: 'building', icon: '💣', color: '#bdc3c7', splash: true, projectile: true }
+};
+
+const ARENAS = [
+    { name: "Тренировочный лагерь", minCups: 0, color: '#66bb6a', river: '#4fc3f7', icon: '🌲' },
+    { name: "Гоблинский стадион", minCups: 400, color: '#388e3c', river: '#2e7d32', icon: '🏟️' },
+    { name: "Костяная яма", minCups: 800, color: '#e0c090', river: '#8d6e63', icon: '🦴' },
+    { name: "Пекка Лэнд", minCups: 1200, color: '#333', river: '#d32f2f', icon: '🌋' },
+    // UPDATED: NEW ARENAS
+    { name: "Королевская арена", minCups: 1600, color: '#5dade2', river: '#a9cce3', icon: '🏰' },
+    { name: "Ледяной пик", minCups: 2000, color: '#aed6f1', river: '#2e86c1', icon: '❄️' },
+    { name: "Легендарная арена", minCups: 3000, color: '#8e44ad', river: '#f39c12', icon: '🏆' }
+];
+
+// --- STATE MANAGEMENT ---
+const State = {
+    cups: 0,
+    deck: ['KNIGHT', 'ARCHER', 'GIANT', 'SKELETONS', 'HOG_RIDER', 'BOMB_TOWER', 'BABY_DRAGON', 'PRINCE'], // Updated default deck
+    collection: Object.keys(UNITS),
+    
+    // Game Session
+    active: false,
+    gameOver: false,
+    arena: 0,
+    elixir: 5,
+    enemyElixir: 5,
+    hand: [],
+    nextCard: null,
+    entities: [],
+    projectiles: [],
+    particles: [],
+    selectedCardIdx: null,
+    lastTime: 0,
+    mapScale: 1,
+    mapOffsetX: 0,
+    
+    // Editor State
+    selectedDeckIndex: null
+};
+
+// --- CORE ENGINE ---
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false }); // Optimize
+const GAME_LOGICAL_WIDTH = 480;
+const GAME_LOGICAL_HEIGHT = 800;
+
+const Engine = {
+    init() {
+        this.load();
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        
+        // Input
+        canvas.addEventListener('pointerdown', (e) => Input.handle(e));
+        
+        // Loop
+        requestAnimationFrame((t) => this.loop(t));
+        
+        UI.updateMenu();
+    },
+
+    load() {
+        const d = localStorage.getItem('clashMini3Data');
+        if (d) {
+            const data = JSON.parse(d);
+            State.cups = data.cups || 0;
+            // Merge collection to ensure new cards appear if save exists
+            State.deck = data.deck || State.deck;
+        }
+    },
+
+    save() {
+        localStorage.setItem('clashMini3Data', JSON.stringify({
+            cups: State.cups,
+            deck: State.deck
+        }));
+    },
+
+    resize() {
+        const winW = window.innerWidth;
+        const winH = window.innerHeight;
+        
+        let renderW = winW;
+        let renderH = winH;
+        
+        if (winW > 500) {
+            renderW = winH * (GAME_LOGICAL_WIDTH / GAME_LOGICAL_HEIGHT);
+            if (renderW > winW) renderW = winW;
+        }
+
+        canvas.width = renderW;
+        canvas.height = renderH;
+        
+        State.mapScale = renderW / GAME_LOGICAL_WIDTH;
+        State.mapOffsetX = 0;
+        
+        if (renderH / State.mapScale < GAME_LOGICAL_HEIGHT) {
+            State.mapScale = renderH / GAME_LOGICAL_HEIGHT;
+            State.mapOffsetX = (renderW - (GAME_LOGICAL_WIDTH * State.mapScale)) / 2;
+        }
+    },
+
+    loop(now) {
+        const dt = (now - State.lastTime) / 1000;
+        State.lastTime = now;
+        
+        if (State.active && !State.gameOver) {
+            Game.update(dt);
+            Renderer.draw();
+        } else if (!State.active) {
+            // Menu Background Animation?
+        }
+        
+        requestAnimationFrame((t) => this.loop(t));
+    }
+};
+
+const Game = {
+    start() {
+        State.active = true;
+        State.gameOver = false;
+        UI.showScreen('game-hud');
+        
+        // Reset State
+        State.entities = [];
+        State.projectiles = [];
+        State.particles = [];
+        State.elixir = 5;
+        State.enemyElixir = 5;
+        State.selectedCardIdx = null;
+        
+        // Arena Setup
+        let arenaIdx = 0;
+        ARENAS.forEach((a, i) => { if (State.cups >= a.minCups) arenaIdx = i; });
+        State.arena = arenaIdx;
+        
+        // Deck Shuffle
+        const deckCopy = [...State.deck].sort(() => Math.random() - 0.5);
+        State.hand = deckCopy.slice(0, 4);
+        State.nextCard = deckCopy[4];
+        State.deckPointer = 4;
+        
+        // Spawn Towers
+        this.spawnTower(GAME_LOGICAL_WIDTH/2, GAME_LOGICAL_HEIGHT - 90, 'player', true);
+        this.spawnTower(90, GAME_LOGICAL_HEIGHT - 190, 'player', false);
+        this.spawnTower(GAME_LOGICAL_WIDTH - 90, GAME_LOGICAL_HEIGHT - 190, 'player', false);
+        
+        this.spawnTower(GAME_LOGICAL_WIDTH/2, 90, 'enemy', true);
+        this.spawnTower(90, 190, 'enemy', false);
+        this.spawnTower(GAME_LOGICAL_WIDTH - 90, 190, 'enemy', false);
+        
+        UI.renderHand();
+    },
+    
+    spawnTower(x, y, team, isKing) {
+        const hp = isKing ? 3000 : 1800;
+        const dmg = isKing ? 80 : 60;
+        const range = isKing ? 140 : 110;
+        State.entities.push({
+            x, y, team, 
+            hp, maxHp: hp, dmg, range, 
+            speed: 0, hitSpeed: 0.8, 
+            type: 'building', projectile: true,
+            icon: isKing ? '🏰' : '🏯',
+            radius: isKing ? 35 : 28,
+            lastAttack: 0,
+            isKing
+        });
+    },
+
+    update(dt) {
+        // Elixir
+        if (State.elixir < 10) State.elixir += dt * 0.45;
+        if (State.enemyElixir < 10) State.enemyElixir += dt * 0.45;
+        
+        // AI
+        this.updateAI();
+        
+        // Entities
+        State.entities.forEach(e => Entity.update(e, dt));
+        State.projectiles.forEach(p => Projectile.update(p, dt));
+        State.particles.forEach((p, i) => {
+            p.life -= dt;
+            p.x += p.vx;
+            p.y += p.vy;
+            if (p.life <= 0) State.particles.splice(i, 1);
+        });
+        
+        // Cleanup
+        State.entities = State.entities.filter(e => !e.dead);
+        State.projectiles = State.projectiles.filter(p => !p.dead);
+        
+        UI.updateGameHUD();
+    },
+    
+    updateAI() {
+        if (State.enemyElixir > 8) {
+            // Pick random card
+            const keys = Object.keys(UNITS);
+            const key = keys[Math.floor(Math.random() * keys.length)];
+            const u = UNITS[key];
+            
+            if (State.enemyElixir >= u.cost) {
+                State.enemyElixir -= u.cost;
+                const lane = Math.random() > 0.5 ? 120 : 360;
+                const ex = lane + (Math.random()*40 - 20);
+                const ey = 250;
+                
+                if (u.count) {
+                    for(let i=0; i<u.count; i++) Entity.spawn(key, ex+(Math.random()*20), ey+(Math.random()*20), 'enemy');
+                } else {
+                    Entity.spawn(key, ex, ey, 'enemy');
+                }
+            }
+        }
+    },
+
+    end(winner) {
+        State.gameOver = true;
+        
+        let cupsChange = 0;
+        const resultTitle = document.getElementById('result-title');
+        const resultCups = document.getElementById('result-cups');
+        
+        if (winner === 'player') {
+            cupsChange = 30;
+            resultTitle.innerText = "ПОБЕДА!";
+            resultTitle.className = "result-title win";
+            resultCups.innerText = "+" + cupsChange;
+        } else {
+            cupsChange = -20;
+            resultTitle.innerText = "ПОРАЖЕНИЕ";
+            resultTitle.className = "result-title loss";
+            resultCups.innerText = cupsChange;
+        }
+        
+        State.cups = Math.max(0, State.cups + cupsChange);
+        Engine.save();
+        
+        setTimeout(() => {
+            UI.showScreen('result-screen');
+        }, 1000);
+    }
+};
+
+const Entity = {
+    spawn(key, x, y, team) {
+        const stats = UNITS[key];
+        State.entities.push({
+            x, y, team,
+            ...JSON.parse(JSON.stringify(stats)), // Deep copy stats
+            maxHp: stats.hp,
+            lastAttack: 0,
+            radius: stats.type === 'flying' ? 15 : 18,
+            chargeTimer: 0,
+            isCharging: false
+        });
+    },
+
+    update(e, dt) {
+        if (e.dead) return;
+        
+        // Prince Charge
+        if (e.charge) {
+            if (e.target) { e.isCharging = false; e.chargeTimer = 0; }
+            else {
+                e.chargeTimer += dt;
+                if (e.chargeTimer > 2) e.isCharging = true;
+            }
+        }
+        const speed = e.isCharging ? e.speed * 2 : e.speed;
+
+        // Target Logic
+        if (!e.target || e.target.dead) {
+            let minDist = Infinity;
+            let best = null;
+            for (let other of State.entities) {
+                if (other.team === e.team || other.dead) continue;
+                
+                // UPDATED: Target Type Logic (Hog Rider / Giant)
+                if (e.targetType === 'building' && other.type !== 'building') continue;
+                
+                if (e.type === 'building' && other.type !== 'building') continue; // Giants only buildings
+                if (e.type === 'ground' && other.type === 'flying' && !e.projectile && !e.hitSpeed) continue; // Melee vs Fly
+
+                const dist = Math.hypot(other.x - e.x, other.y - e.y);
+                const aggro = (e.type === 'building') ? e.range : 250;
+                
+                if (dist < aggro && dist < minDist) {
+                    minDist = dist;
+                    best = other;
+                }
+            }
+            e.target = best;
+        }
+
+        if (e.target) {
+            const dist = Math.hypot(e.target.x - e.x, e.target.y - e.y);
+            const combinedRadius = e.radius + e.target.radius;
+            
+            if (dist <= e.range + combinedRadius) {
+                // Attack
+                if (Date.now() - e.lastAttack > e.hitSpeed * 1000) {
+                    this.attack(e, e.target);
+                    e.lastAttack = Date.now();
+                }
+            } else {
+                // Move
+                if (e.type !== 'building') {
+                    const ang = Math.atan2(e.target.y - e.y, e.target.x - e.x);
+                    e.x += Math.cos(ang) * speed;
+                    e.y += Math.sin(ang) * speed;
+                }
+            }
+        } else if (e.type !== 'building') {
+            // Lane Logic
+            const dir = e.team === 'player' ? -1 : 1;
+            e.y += speed * dir;
+            
+            // Bridge magnetism
+            if (e.type === 'ground' && e.y > 330 && e.y < 470) {
+                 const bridgeL = 120, bridgeR = 360;
+                 const targetX = Math.abs(e.x - bridgeL) < Math.abs(e.x - bridgeR) ? bridgeL : bridgeR;
+                 if (Math.abs(e.x - targetX) > 5) e.x += (targetX - e.x) * 0.1;
+            }
+        }
+    },
+
+    attack(e, target) {
+        let dmg = e.dmg;
+        if (e.isCharging) { dmg *= 2; e.isCharging = false; e.chargeTimer = 0; }
+        
+        if (e.projectile) {
+            State.projectiles.push({
+                x: e.x, y: e.y, target, dmg, team: e.team, splash: e.splash, dead: false
+            });
+        } else {
+            // Melee
+            if (e.splash) {
+                // Valkyrie spin
+                State.entities.forEach(other => {
+                    if (other.team !== e.team && Math.hypot(other.x - e.x, other.y - e.y) < e.range + 20) {
+                        this.hit(other, dmg);
+                    }
+                });
+                Renderer.spawnParticle(e.x, e.y, '#fff', 'ring');
+            } else {
+                this.hit(target, dmg);
+            }
+            // Bump
+            const ang = Math.atan2(target.y - e.y, target.x - e.x);
+            e.x += Math.cos(ang) * 5;
+            e.y += Math.sin(ang) * 5;
+        }
+    },
+
+    hit(e, dmg) {
+        e.hp -= dmg;
+        if (e.hp <= 0) {
+            e.dead = true;
+            Renderer.spawnText("☠️", e.x, e.y, e.color);
+            if (e.isKing) Game.end(e.team === 'player' ? 'enemy' : 'player');
+        }
+    }
+};
+
+const Projectile = {
+    update(p, dt) {
+        if (p.dead || !p.target || p.target.dead) { p.dead = true; return; }
+        const dx = p.target.x - p.x;
+        const dy = p.target.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        
+        if (dist < 10) {
+            p.dead = true;
+            if (p.splash) {
+                State.entities.forEach(e => {
+                    if (e.team !== p.team && !e.dead && Math.hypot(e.x - p.target.x, e.y - p.target.y) < 60) {
+                        Entity.hit(e, p.dmg);
+                    }
+                });
+                Renderer.spawnParticle(p.target.x, p.target.y, '#ffaa00', 'boom');
+            } else {
+                Entity.hit(p.target, p.dmg);
+            }
+        } else {
+            const ang = Math.atan2(dy, dx);
+            const speed = 300 * dt;
+            p.x += Math.cos(ang) * speed;
+            p.y += Math.sin(ang) * speed;
+        }
+    }
+};
+
+const Input = {
+    handle(e) {
+        if (!State.active || State.selectedCardIdx === null) return;
+        
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left - State.mapOffsetX) / State.mapScale;
+        const y = (e.clientY - rect.top) / State.mapScale;
+        
+        if (y > 380) {
+            this.playCard(x, y);
+        } else {
+            UI.toast("Нельзя разместить здесь!");
+        }
+    },
+    
+    playCard(x, y) {
+        const cardKey = State.hand[State.selectedCardIdx];
+        const u = UNITS[cardKey];
+        
+        State.elixir -= u.cost;
+        
+        // Spawn Logic
+        if (u.count) {
+            for(let i=0; i<u.count; i++) Entity.spawn(cardKey, x+(Math.random()*40-20), y+(Math.random()*40-20), 'player');
+        } else {
+            Entity.spawn(cardKey, x, y, 'player');
+        }
+        
+        // Cycle
+        State.hand[State.selectedCardIdx] = State.nextCard;
+        State.nextCard = State.deck[Math.floor(Math.random() * State.deck.length)];
+        
+        State.selectedCardIdx = null;
+        UI.renderHand();
+    }
+};
+
+const UI = {
+    showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+        document.getElementById(id).style.display = 'flex';
+    },
+    
+    showTab(tab) {
+        if (tab === 'menu') {
+            this.showScreen('menu-screen');
+            this.updateMenu();
+        } else if (tab === 'deck') {
+            this.showScreen('deck-screen');
+            this.renderDeckBuilder();
+        }
+    },
+    
+    showMenu() {
+        State.active = false;
+        this.showTab('menu');
+    },
+
+    updateMenu() {
+        document.getElementById('menu-cups').innerText = State.cups;
+        // Arena
+        let arena = ARENAS[0];
+        for(let a of ARENAS) { if (State.cups >= a.minCups) arena = a; }
+        
+        document.getElementById('menu-arena-name').innerText = arena.name;
+        document.getElementById('menu-arena-icon').innerText = arena.icon;
+    },
+    
+    // --- DECK BUILDER UI ---
+    renderDeckBuilder() {
+        // Render Equipped Deck
+        const deckGrid = document.getElementById('deck-grid');
+        deckGrid.innerHTML = '';
+        State.deck.forEach((key, idx) => {
+            const el = this.createCardEl(key);
+            if (State.selectedDeckIndex === idx) el.classList.add('selected');
+            el.onclick = () => {
+                if (State.selectedDeckIndex === idx) State.selectedDeckIndex = null;
+                else State.selectedDeckIndex = idx;
+                this.renderDeckBuilder();
+            };
+            deckGrid.appendChild(el);
+        });
+        
+        // Render Collection
+        const colGrid = document.getElementById('collection-grid');
+        colGrid.innerHTML = '';
+        State.collection.forEach(key => {
+            const inDeck = State.deck.includes(key);
+            const el = this.createCardEl(key);
+            
+            if (inDeck) el.classList.add('equipped');
+            
+            el.onclick = () => {
+                if (State.selectedDeckIndex !== null) {
+                    const oldKey = State.deck[State.selectedDeckIndex];
+                    if (State.deck.includes(key)) {
+                        const existingIdx = State.deck.indexOf(key);
+                        State.deck[existingIdx] = oldKey;
+                        State.deck[State.selectedDeckIndex] = key;
+                    } else {
+                        State.deck[State.selectedDeckIndex] = key;
+                    }
+                    State.selectedDeckIndex = null;
+                    Engine.save();
+                    this.renderDeckBuilder();
+                }
+            };
+            colGrid.appendChild(el);
+        });
+    },
+    
+    createCardEl(key) {
+        const u = UNITS[key];
+        const div = document.createElement('div');
+        div.className = 'ui-card';
+        div.style.borderColor = u.color;
+        div.innerHTML = `
+            <div class="ui-card-cost" style="background:${u.color}">${u.cost}</div>
+            <div class="ui-card-icon">${u.icon}</div>
+            <div class="ui-card-name">${u.name}</div>
+        `;
+        return div;
+    },
+
+    // --- GAME UI ---
+    renderHand() {
+        const container = document.getElementById('hand-container');
+        container.innerHTML = '';
+        State.hand.forEach((key, idx) => {
+            const u = UNITS[key];
+            const div = document.createElement('div');
+            div.className = `hand-card ${State.elixir < u.cost ? 'disabled' : ''}`;
+            if (State.selectedCardIdx === idx) div.classList.add('active');
+            
+            div.innerHTML = `
+                <div class="ui-card-cost" style="top:-8px; left:-8px;">${u.cost}</div>
+                <div style="font-size:32px; text-align:center; line-height:60px;">${u.icon}</div>
+                <div class="ui-card-name">${u.name}</div>
+            `;
+            
+            div.onclick = (e) => {
+                e.stopPropagation();
+                if (State.elixir >= u.cost) {
+                    State.selectedCardIdx = (State.selectedCardIdx === idx) ? null : idx;
+                } else {
+                    this.toast("Не хватает эликсира!");
+                }
+                this.renderHand();
+            };
+            container.appendChild(div);
+        });
+        
+        const nextU = UNITS[State.nextCard];
+        document.getElementById('next-card-icon').innerText = nextU.icon;
+    },
+
+    updateGameHUD() {
+        const fill = document.getElementById('elixir-bar-fill');
+        fill.style.width = (State.elixir * 10) + '%';
+        document.getElementById('elixir-value').innerText = Math.floor(State.elixir);
+        
+        const cards = document.getElementById('hand-container').children;
+        for (let i = 0; i < cards.length; i++) {
+            const key = State.hand[i];
+            const cost = UNITS[key].cost;
+            if (State.elixir < cost) cards[i].classList.add('disabled');
+            else cards[i].classList.remove('disabled');
+        }
+    },
+    
+    toast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg;
+        t.style.opacity = 1;
+        setTimeout(() => t.style.opacity = 0, 2000);
+    }
+};
+
+const Renderer = {
+    draw() {
+        ctx.fillStyle = '#111';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.save();
+        ctx.translate(State.mapOffsetX, 0);
+        ctx.scale(State.mapScale, State.mapScale);
+        
+        this.drawArena();
+        
+        State.entities.sort((a,b) => a.y - b.y);
+        
+        State.entities.forEach(e => this.drawEntity(e));
+        State.projectiles.forEach(p => this.drawProjectile(p));
+        State.particles.forEach(p => this.drawParticle(p));
+        
+        ctx.restore();
+    },
+    
+    drawArena() {
+        const a = ARENAS[State.arena];
+        ctx.fillStyle = a.color;
+        ctx.fillRect(0, 0, GAME_LOGICAL_WIDTH, GAME_LOGICAL_HEIGHT);
+        
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        for(let i=0; i<GAME_LOGICAL_WIDTH; i+=40) ctx.fillRect(i,0,20,GAME_LOGICAL_HEIGHT);
+        
+        ctx.fillStyle = a.river;
+        ctx.fillRect(0, 350, GAME_LOGICAL_WIDTH, 100);
+        
+        ctx.fillStyle = '#6d4c41';
+        ctx.fillRect(90, 340, 60, 120);
+        ctx.fillRect(330, 340, 60, 120);
+        ctx.strokeStyle = '#3e2723';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(90, 340, 60, 120);
+        ctx.strokeRect(330, 340, 60, 120);
+    },
+    
+    drawEntity(e) {
+        const isFly = e.type === 'flying';
+        const shadowY = isFly ? e.y + 30 : e.y;
+        
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(e.x, shadowY, e.radius, e.radius*0.6, 0, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.fillStyle = e.team === 'player' ? '#3498db' : '#e74c3c';
+        if (e.isCharging) ctx.fillStyle = '#f1c40f';
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.font = '24px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(e.icon, e.x, e.y);
+        
+        const pct = e.hp / e.maxHp;
+        ctx.fillStyle = '#333';
+        ctx.fillRect(e.x - 15, e.y - e.radius - 12, 30, 5);
+        ctx.fillStyle = e.team === 'player' ? '#2ecc71' : '#e74c3c';
+        ctx.fillRect(e.x - 15, e.y - e.radius - 12, 30*pct, 5);
+    },
+    
+    drawProjectile(p) {
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI*2);
+        ctx.fill();
+        ctx.strokeStyle = '#ff6f00';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    },
+    
+    spawnParticle(x, y, color, type) {
+        const count = type === 'boom' ? 8 : 1;
+        for(let i=0; i<count; i++) {
+            State.particles.push({
+                x, y, color,
+                vx: (Math.random()-0.5)*5,
+                vy: (Math.random()-0.5)*5,
+                life: 1.0, type: type || 'dot'
+            });
+        }
+    },
+    spawnText(text, x, y, color) {
+        State.particles.push({
+            x, y, color, text,
+            vx: 0, vy: -1, life: 1.0, type: 'text'
+        });
+    },
+    
+    drawParticle(p) {
+        ctx.globalAlpha = p.life;
+        if (p.type === 'text') {
+            ctx.fillStyle = p.color;
+            ctx.font = 'bold 20px Arial';
+            ctx.fillText(p.text, p.x, p.y);
+        } else {
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
+};
+
+Engine.init();
+</script>
+</body>
+</html>
